@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 import type { View } from '../App'
+import { ROUTES, pathForView } from '../lib/routes'
 
 const navStyle: CSSProperties = {
   position: 'fixed',
@@ -28,6 +29,7 @@ const btnBase: CSSProperties = {
   letterSpacing: '0.16em',
   textTransform: 'uppercase',
   color: '#1c1b18',
+  textDecoration: 'none',
   padding: '6px 2px',
   position: 'relative',
 }
@@ -41,40 +43,65 @@ const underline: CSSProperties = {
   background: '#B23A33',
 }
 
-function NavButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+/** True for clicks the browser should handle natively (new tab, etc.), so we don't hijack them. */
+function isModifiedClick(e: MouseEvent) {
+  return e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
+}
+
+function NavLink({
+  label,
+  href,
+  active,
+  onNavigate,
+}: {
+  label: string
+  href: string
+  active: boolean
+  onNavigate: () => void
+}) {
   return (
-    <button onClick={onClick} style={btnBase}>
+    <a
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      onClick={(e) => {
+        if (isModifiedClick(e)) return
+        e.preventDefault()
+        onNavigate()
+      }}
+      style={btnBase}
+    >
       {label}
       {active && <span style={underline} />}
-    </button>
+    </a>
   )
 }
 
 export default function Nav({ view, setView }: { view: View; setView: (v: View) => void }) {
   return (
     <nav style={navStyle}>
-      <div
-        onClick={() => setView('flight')}
-        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 9 }}
+      <a
+        href={pathForView('flight')}
+        aria-label="Amelia's Flight — home"
+        onClick={(e) => {
+          if (isModifiedClick(e)) return
+          e.preventDefault()
+          setView('flight')
+        }}
+        style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 9 }}
       >
-        <img
-          src="/logo.png"
-          alt="Amelia's Flight logo"
-          style={{ height: 44, width: 'auto', display: 'block' }}
-        />
-        <span style={{ fontFamily: "'Newsreader',serif", fontSize: 17, letterSpacing: '0.01em' }}>
-          Amelia's Flight
-        </span>
-      </div>
+        <img src="/logo.png" alt="Amelia's Flight logo" style={{ height: 44, width: 'auto', display: 'block' }} />
+        <span style={{ fontFamily: "'Newsreader',serif", fontSize: 17, letterSpacing: '0.01em' }}>Amelia's Flight</span>
+      </a>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px 16px' }}>
-        <NavButton label="The Flight" active={view === 'flight'} onClick={() => setView('flight')} />
-        <NavButton label="The Records" active={view === 'records'} onClick={() => setView('records')} />
-        <NavButton label="The Pilots" active={view === 'pilots'} onClick={() => setView('pilots')} />
-        <NavButton label="The Plane" active={view === 'electra'} onClick={() => setView('electra')} />
-        <NavButton label="The Island" active={view === 'island'} onClick={() => setView('island')} />
-        <NavButton label="The Last Hours" active={view === 'lasthours'} onClick={() => setView('lasthours')} />
-        <NavButton label="The Archives" active={view === 'archives'} onClick={() => setView('archives')} />
-        <NavButton label="The Theories" active={view === 'theories'} onClick={() => setView('theories')} />
+        {ROUTES.map((r) => (
+          <NavLink
+            key={r.view}
+            label={r.label}
+            href={r.path}
+            active={view === r.view}
+            onNavigate={() => setView(r.view)}
+          />
+        ))}
       </div>
     </nav>
   )
