@@ -8,22 +8,35 @@ import IslandPage from './components/IslandPage'
 import RadioLogPage from './components/RadioLogPage'
 import TheoriesPage from './components/TheoriesPage'
 import ArchivesPage from './components/ArchivesPage'
-import { metaForView, pathForView, viewForPath } from './lib/routes'
+import { metaForView, pathForView, viewForPath, SITE_ORIGIN } from './lib/routes'
 
 export type View = 'flight' | 'records' | 'pilots' | 'electra' | 'island' | 'lasthours' | 'theories' | 'archives'
 
-const SITE_ORIGIN = 'https://ameliasflight.com'
+/** Set the `content`/`href` of a single head tag matched by selector, if present. */
+function setMeta(selector: string, attr: 'content' | 'href', value: string) {
+  document.querySelector(selector)?.setAttribute(attr, value)
+}
 
-/** Reflect the active view in the document title, meta description, and canonical link. */
+/**
+ * Reflect the active view in the document title, description, canonical, and
+ * social (Open Graph / Twitter) tags. The prerendered HTML already carries the
+ * correct tags on first load; this keeps them right during in-app navigation,
+ * where there is no page reload.
+ */
 function applyDocumentMeta(view: View) {
   const meta = metaForView(view)
+  const url = SITE_ORIGIN + meta.path
+
   document.title = meta.title
+  setMeta('meta[name="description"]', 'content', meta.description)
+  setMeta('link[rel="canonical"]', 'href', url)
 
-  const description = document.querySelector('meta[name="description"]')
-  if (description) description.setAttribute('content', meta.description)
+  setMeta('meta[property="og:title"]', 'content', meta.title)
+  setMeta('meta[property="og:description"]', 'content', meta.description)
+  setMeta('meta[property="og:url"]', 'content', url)
 
-  const canonical = document.querySelector('link[rel="canonical"]')
-  if (canonical) canonical.setAttribute('href', SITE_ORIGIN + meta.path)
+  setMeta('meta[name="twitter:title"]', 'content', meta.title)
+  setMeta('meta[name="twitter:description"]', 'content', meta.description)
 }
 
 const rootStyle: React.CSSProperties = {
