@@ -26,10 +26,28 @@ const escAttr = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+/**
+ * JSON for embedding inside a <script> element. JSON.stringify alone leaves
+ * "</script>" and "<!--" intact, which would end the element early; escaping
+ * these characters keeps the payload inert whatever the config contains.
+ */
+const jsonForScript = (data) =>
+  JSON.stringify(data).replace(
+    /[<>&\u2028\u2029]/g,
+    (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
+  )
+
+// The config drives file names and URLs, so check its shape before using it.
+if (!/^https:\/\/[a-z0-9.-]+$/i.test(SITE)) throw new Error(`[seo] siteUrl must be a bare https origin, got "${siteUrl}"`)
+for (const r of routes) {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(r.slug)) throw new Error(`[seo] invalid slug "${r.slug}"`)
+  if (!/^\/([a-z0-9]+(-[a-z0-9]+)*)?$/.test(r.path)) throw new Error(`[seo] invalid path "${r.path}"`)
+}
+
 const urlFor = (route) => (route.path === '/' ? SITE + '/' : SITE + route.path)
 
 /** Replace the first match of `re` in `html` with `to` (no-op if absent). */
-const swap = (html, re, to) => (re.test(html) ? html.replace(re, to) : html)
+const swap = (html, re, to) => (re.test(html) ? html.replace(re, () => to) : html)
 
 function jsonLd(route) {
   const url = urlFor(route)
@@ -76,7 +94,7 @@ function jsonLd(route) {
   }
 
   const data = { '@context': 'https://schema.org', '@graph': graph }
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`
+  return `<script type="application/ld+json">${jsonForScript(data)}</script>`
 }
 
 function noscript(route) {
@@ -144,8 +162,8 @@ function renderRoute(template, route) {
 
   // Inject structured data before </head> and the noscript fallback after the
   // root mount node — anchors that survive HTML minification.
-  html = html.replace(/<\/head>/, `${jsonLd(route)}</head>`)
-  html = html.replace(/(<div id="root"><\/div>)/, `$1${noscript(route)}`)
+  html = html.replace(/<\/head>/, () => `${jsonLd(route)}</head>`)
+  html = html.replace(/(<div id="root"><\/div>)/, (m) => m + noscript(route))
 
   return html
 }
@@ -168,7 +186,7 @@ const sitemap =
   routes
     .map(
       (r) =>
-        `  <url>\n    <loc>${urlFor(r)}</loc>\n    <lastmod>${today}</lastmod>\n` +
+        `  <url>\n    <loc>${escHtml(urlFor(r))}</loc>\n    <lastmod>${today}</lastmod>\n` +
         `    <changefreq>monthly</changefreq>\n    <priority>${r.path === '/' ? '1.0' : '0.8'}</priority>\n  </url>`,
     )
     .join('\n') +

@@ -1,0 +1,18 @@
+# Keeps dependencies patched. Security fixes are raised immediately; routine
+# version bumps arrive as one grouped pull request a week, and only once a
+# release has been public for a few days (a newly published version is the
+# riskiest moment for a compromised package).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
