@@ -7,7 +7,7 @@ handoff, in the stack chosen during planning (see [`CONTEXT.md`](./CONTEXT.md) a
 
 ## Stack
 
-- **Vite + React 18 + TypeScript**
+- **Vite + React 19 + TypeScript**
 - **d3-geo** orthographic globe rendered to `<canvas>`
 - **world-atlas** TopoJSON, bundled locally — no map tiles, no API keys, no runtime fetch
   (see [ADR-0001](./docs/adr/0001-self-contained-d3-globe-no-tiles.md))
