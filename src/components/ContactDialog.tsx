@@ -5,9 +5,11 @@ const serif: CSSProperties = { fontFamily: "'Newsreader',serif" }
 const ACCENT = '#B23A33'
 
 // Cloudflare's "always passes" test key — lets the form work in local dev before
-// the real VITE_TURNSTILE_SITE_KEY is set. Replaced by the env var in production.
+// the real VITE_TURNSTILE_SITE_KEY is set. It is only ever used by the dev
+// server: a production build without a real key shows "not configured" instead
+// of quietly shipping a CAPTCHA that lets everything through.
 const TURNSTILE_TEST_KEY = '1x00000000000000000000AA'
-const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || TURNSTILE_TEST_KEY
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || (import.meta.env.DEV ? TURNSTILE_TEST_KEY : '')
 
 let turnstileScript: Promise<void> | null = null
 function loadTurnstile(): Promise<void> {
@@ -74,7 +76,7 @@ export default function ContactDialog({ open, onClose }: { open: boolean; onClos
 
   // Render the Turnstile widget when the dialog opens.
   useEffect(() => {
-    if (!open) return
+    if (!open || !SITE_KEY) return
     let cancelled = false
     loadTurnstile()
       .then(() => {
@@ -116,6 +118,11 @@ export default function ContactDialog({ open, onClose }: { open: boolean; onClos
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (status === 'sending') return
+    if (!SITE_KEY) {
+      setStatus('error')
+      setError('The form is not configured yet.')
+      return
+    }
     setStatus('sending')
     setError('')
 
