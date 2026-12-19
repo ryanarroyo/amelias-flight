@@ -37,7 +37,7 @@ const validBody = () => ({
   email: 'ada@example.com',
   message: 'Hello there.',
   company: '',
-  startedAt: Date.now() - 10_000,
+  elapsedMs: 10_000,
   turnstileToken: 'tok',
 })
 
@@ -142,10 +142,34 @@ test('a body getter that throws (invalid JSON) becomes a 400, not a crash', asyn
 
 test('honeypot and timing trap report success but send nothing', async () => {
   const a = await call({ body: { ...validBody(), company: 'Acme' } })
-  const b = await call({ body: { ...validBody(), startedAt: Date.now() } })
-  const c = await call({ body: { ...validBody(), startedAt: 'soon' } })
-  for (const r of [a, b, c]) assert.deepEqual([r.status, r.json], [200, { ok: true }])
+  const dropped = [a]
+  // Too fast, just under the threshold, negative, not a number, or absent.
+  for (const elapsedMs of [0, 2999, -60_000, 'soon', '10000', null, undefined]) {
+    dropped.push(await call({ body: { ...validBody(), elapsedMs } }))
+  }
+  for (const r of dropped) assert.deepEqual([r.status, r.json], [200, { ok: true }])
   assert.equal(sent.length, 0)
+})
+
+test('a visitor whose clock disagrees with the server by minutes is still delivered', async () => {
+  for (const skewMs of [7 * 60_000, -7 * 60_000]) {
+    sent = []
+    // What the browser does: two readings of its own (wrong) clock, ten
+    // seconds apart. Only the difference is posted, so the skew cancels.
+    const openedAt = Date.now() + skewMs
+    const submittedAt = openedAt + 10_000
+    // `startedAt` is the absolute timestamp older clients posted; the server
+    // compared it with its own clock and silently dropped fast-clock visitors.
+    const body = { ...validBody(), elapsedMs: submittedAt - openedAt, startedAt: openedAt }
+    const r = await call({ body })
+    assert.deepEqual([r.status, r.json], [200, { ok: true }], `skew ${skewMs}`)
+    assert.equal(emails().length, 1, `skew ${skewMs}`)
+  }
+})
+
+test('the timing trap passes at exactly its threshold', async () => {
+  assert.equal((await call({ body: { ...validBody(), elapsedMs: 3000 } })).status, 200)
+  assert.equal(emails().length, 1)
 })
 
 test('non-string fields are not coerced', async () => {

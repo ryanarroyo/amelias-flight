@@ -44,7 +44,7 @@ export default function ContactDialog({ open, onClose }: { open: boolean; onClos
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
 
-  const startedAt = useRef(0)
+  const openedAt = useRef(0)
   const token = useRef('')
   const widgetId = useRef<string | null>(null)
   const captchaRef = useRef<HTMLDivElement>(null)
@@ -54,7 +54,7 @@ export default function ContactDialog({ open, onClose }: { open: boolean; onClos
   // Open / close lifecycle: stamp the start time, lock scroll, wire Esc + focus.
   useEffect(() => {
     if (!open) return
-    startedAt.current = Date.now()
+    openedAt.current = performance.now()
     setStatus('idle')
     setError('')
     const prevOverflow = document.body.style.overflow
@@ -139,7 +139,10 @@ export default function ContactDialog({ open, onClose }: { open: boolean; onClos
           email,
           message,
           company: honeypot,
-          startedAt: startedAt.current,
+          // Time spent in the dialog, for the server's "too fast to be human"
+          // check. A duration from the monotonic clock, not a wall-clock
+          // timestamp: it stays right when this device's clock is wrong.
+          elapsedMs: Math.round(performance.now() - openedAt.current),
           turnstileToken: token.current,
         }),
       })
