@@ -205,15 +205,17 @@ async function handle(req: Req, res: Res) {
   // treated as absent rather than coerced.
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
   const honeypot = str(body.company).trim() // hidden field; bots fill it
-  const startedAt = Number(body.startedAt)
+  // How long the dialog was open, measured by the browser on its own clock.
+  // A duration rather than a timestamp, so a visitor whose clock disagrees
+  // with ours is never mistaken for a bot. Must be a real number: no coercion.
+  const elapsedMs = typeof body.elapsedMs === 'number' ? body.elapsedMs : NaN
 
   // 2) Honeypot — pretend success so bots don't learn they were caught.
   if (honeypot) return res.status(200).json({ ok: true })
 
   // 3) Timing trap — instant submits are bots. Silent success, same reason.
-  if (!Number.isFinite(startedAt) || Date.now() - startedAt < MIN_FILL_MS) {
-    return res.status(200).json({ ok: true })
-  }
+  //    (NaN — a missing or non-numeric value — fails the comparison too.)
+  if (!(elapsedMs >= MIN_FILL_MS)) return res.status(200).json({ ok: true })
 
   // 4) Validation — the real trust boundary. Lengths are checked on the raw
   //    input first so oversized values are rejected before any other work.
