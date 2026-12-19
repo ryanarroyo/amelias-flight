@@ -12,6 +12,23 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     groups:
+      # Packages that only install at matching major versions. Bumped one at a
+      # time they fail on a peer dependency, so each family moves in one pull
+      # request. Listed first: a package joins the first group it matches.
+      react:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - major
+      vite:
+        patterns:
+          - vite
+          - "@vitejs/*"
+        update-types:
+          - major
       minor-and-patch:
         update-types:
           - minor
